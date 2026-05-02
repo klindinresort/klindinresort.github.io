@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Garage System - Full Complete</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<style>
+:root{
+    --primary:#2563eb;
+    --admin:#8b5cf6;
+    --success:#10b981;
+    --danger:#ef4444;
+    --bg:#f3f4f6;
+}
+
+*{box-sizing:border-box;font-family:'Kanit',sans-serif;}
+body{margin:0;background:var(--bg);}
+
+nav{
+    background:white;
+    padding:1rem;
+    display:flex;
+    justify-content:space-between;
+}
+
+.container{max-width:1000px;margin:auto;padding:15px;}
+
+.card{
+    background:white;
+    padding:20px;
+    border-radius:12px;
+    margin-bottom:20px;
+}
+
+.hidden{display:none!important;}
+
+input,select{
+    width:100%;
+    padding:10px;
+    margin:6px 0;
+    border:1px solid #ddd;
+    border-radius:8px;
+}
+
+button{
+    width:100%;
+    padding:10px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+}
+
+.btn-primary{background:var(--primary);color:white;}
+.btn-admin{background:var(--admin);color:white;}
+
+table{width:100%;border-collapse:collapse;}
+td,th{padding:10px;border-bottom:1px solid #ddd;}
+
+.fin-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:10px;
+}
+
+.fin-box{
+    color:white;
+    padding:10px;
+    text-align:center;
+    border-radius:8px;
+}
+
+@media(max-width:600px){
+    .fin-grid{grid-template-columns:1fr;}
+}
+</style>
+</head>
+
+<body>
+
+<nav>
+    <div>🚗 Garage System</div>
+    <div id="userInfo">Guest</div>
+</nav>
+
+<div class="container">
+
+<!-- 🔐 AUTH -->
+<div id="authBox" class="card">
+    <h2>เข้าสู่ระบบ</h2>
+
+    <input id="usernameInput" placeholder="username">
+    <input id="passwordInput" type="password" placeholder="password">
+
+    <button class="btn-primary" onclick="handleLogin()">Login</button>
+    <button class="btn-admin" onclick="handleRegister()">Register</button>
+</div>
+
+<!-- 📊 PUBLIC -->
+<div class="card">
+    <h3>📊 คิวห้อง (<span id="queueCount">0</span>)</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>เบอร์โทรลูกค้า</th>
+                <th>สถานะ</th>
+                <th>เวลา</th>
+            </tr>
+        </thead>
+        <tbody id="queueTbody"></tbody>
+    </table>
+</div>
+
+<!-- 🔐 ADMIN -->
+<div id="adminPanel" class="hidden">
+
+    <!-- MENU FIXED -->
+    <div class="card">
+        <button class="btn-primary" onclick="goHome()">🏠 กลับหน้าแรก</button>
+        <button class="btn-admin" onclick="handleLogout()">🚪 ออกจากระบบ</button>
+    </div>
+
+    <!-- ⏰ TIME -->
+    <div class="card" style="background:#111;color:#fff;">
+        ⏰ เวลาไทย: <span id="thaiTime">--</span>
+    </div>
+
+    <!-- QUEUE -->
+    <div class="card">
+        <h3>จัดการคิว</h3>
+
+        <input id="carPlate" placeholder="เบอร์ลูกค้าเลขห้อง">
+
+        <select id="carStatus">
+            <option>กำลังเช่าห้องพักรายวัน</option>
+            <option>กำลังเช่าห้องพักรายเดือน</option>
+            <option>กำลังเช่าห้องพักรายปี</option>
+            <option>กำลังเช่าห้องซ้อมดนตรี</option>
+            <option>กำลังเช่าห้องคาราโอเกะ</option>
+            <option>หมดสัญญาการเช่า</option>
+            <option>ต่อเวลา</option>
+            <option>เสร็จสิ้น</option>
+        </select>
+
+        <button class="btn-admin" onclick="addQueue()">เพิ่มคิว</button>
+    </div>
+
+    <!-- FINANCE -->
+    <div class="card">
+        <h3>💰 รายรับ-รายจ่าย</h3>
+
+        <div class="fin-grid">
+            <div class="fin-box" style="background:#10b981">รายรับ<br><span id="income">0</span></div>
+            <div class="fin-box" style="background:#ef4444">รายจ่าย<br><span id="expense">0</span></div>
+            <div class="fin-box" style="background:#2563eb">คงเหลือ<br><span id="balance">0</span></div>
+        </div>
+
+        <input id="note" placeholder="รายการ">
+        <input id="amount" type="number" placeholder="จำนวนเงิน">
+
+        <div style="display:flex;gap:10px;">
+            <button class="btn-primary" onclick="addMoney('income')">รายรับ</button>
+            <button class="btn-admin" onclick="addMoney('expense')">รายจ่าย</button>
+        </div>
+    </div>
+
+    <!-- HISTORY FINANCE -->
+    <div class="card">
+        <h3>📜 ประวัติรายรับรายจ่าย</h3>
+        <div id="financeLog"></div>
+    </div>
+
+    <!-- LOGIN LOG -->
+    <div class="card">
+        <h3>📜 ประวัติ Login</h3>
+        <div id="logBox"></div>
+    </div>
+
+</div>
+
+</div>
+
+<script>
+
+const ADMIN_USER="admin";
+const ADMIN_PASS="1234";
+
+/* STORAGE */
+let users=JSON.parse(localStorage.getItem('users'))||[];
+let queues=JSON.parse(localStorage.getItem('queues'))||[];
+let finance=JSON.parse(localStorage.getItem('finance'))||[];
+let logs=JSON.parse(localStorage.getItem('logs'))||[];
+
+let session=null;
+
+/* REGISTER */
+function handleRegister(){
+
+    const u=usernameInput.value.trim();
+    const p=passwordInput.value.trim();
+
+    if(!u||!p) return alert("กรอกข้อมูล");
+
+    if(users.find(x=>x.u===u)) return alert("ชื่อซ้ำ");
+
+    users.push({u,p});
+    localStorage.setItem('users',JSON.stringify(users));
+
+    alert("สมัครสำเร็จ");
+}
+
+/* LOGIN */
+function handleLogin(){
+
+    const u=usernameInput.value;
+    const p=passwordInput.value;
+
+    let role="user";
+
+    if(u===ADMIN_USER && p===ADMIN_PASS){
+        role="admin";
+    }else{
+        const ok=users.find(x=>x.u===u && x.p===p);
+        if(!ok) return alert("login ผิด");
+    }
+
+    session={name:u,role};
+
+    logs.unshift({
+        user:u,
+        role,
+        time:new Date().toLocaleString('th-TH')
+    });
+
+    localStorage.setItem('logs',JSON.stringify(logs));
+
+    render();
+}
+
+/* RENDER */
+function render(){
+
+    authBox.classList.add("hidden");
+    userInfo.innerText=session.name;
+
+    if(session.role==="admin"){
+        adminPanel.classList.remove("hidden");
+        startClock();
+    }
+
+    renderQueue();
+    renderFinance();
+    renderLogs();
+}
+
+/* QUEUE */
+function addQueue(){
+
+    queues.unshift({
+        plate:carPlate.value,
+        status:carStatus.value,
+        time:new Date().toLocaleString('th-TH')
+    });
+
+    localStorage.setItem('queues',JSON.stringify(queues));
+    renderQueue();
+}
+
+function renderQueue(){
+
+    queueTbody.innerHTML=queues.map(q=>`
+        <tr>
+            <td>${q.plate}</td>
+            <td>${q.status}</td>
+            <td>${q.time}</td>
+        </tr>
+    `).join("");
+
+    queueCount.innerText=queues.length;
+}
+
+/* FINANCE */
+function addMoney(type){
+
+    finance.unshift({
+        note:note.value,
+        amount:Number(amount.value),
+        type,
+        time:new Date().toLocaleString('th-TH')
+    });
+
+    localStorage.setItem('finance',JSON.stringify(finance));
+
+    note.value="";
+    amount.value="";
+
+    renderFinance();
+}
+
+function renderFinance(){
+
+    let inx=0,out=0;
+
+    finance.forEach(f=>{
+        if(f.type==="income") inx+=f.amount;
+        else out+=f.amount;
+    });
+
+    income.innerText=inx;
+    expense.innerText=out;
+    balance.innerText=inx-out;
+
+    financeLog.innerHTML=finance.map(f=>`
+        ${f.type==="income"?"🟢":"🔴"} ${f.note} | ${f.amount} | ${f.time}<br>
+    `).join("");
+}
+
+/* LOGS */
+function renderLogs(){
+
+    logBox.innerHTML=logs.map(l=>`
+        👤 ${l.user} (${l.role}) - ${l.time}<br>
+    `).join("");
+}
+
+/* CLOCK */
+function startClock(){
+    setInterval(()=>{
+        const t=new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'});
+        const el=document.getElementById("thaiTime");
+        if(el) el.innerText=t;
+    },1000);
+}
+
+/* HOME */
+function goHome(){
+    adminPanel.classList.add("hidden");
+    authBox.classList.remove("hidden");
+    session=null;
+    userInfo.innerText="Guest";
+}
+
+/* LOGOUT */
+function handleLogout(){
+    session=null;
+    location.reload();
+}
+
+/* INIT */
+window.onload=()=>renderQueue();
+
+</script>
+
+</body>
+</html>
